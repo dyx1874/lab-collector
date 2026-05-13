@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1a73e8">
+  <meta name="description" content="化验指标采集 - 拍照识别化验单指标并导出Excel">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-512.png">
+  <title>化验指标采集</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部导航 -->
+    <header id="topbar">
+      <button id="btn-back" class="icon-btn" title="返回">←</button>
+      <h1 id="screen-title">化验指标采集</h1>
+      <button id="btn-menu" class="icon-btn" title="菜单">⋮</button>
+    </header>
+
+    <!-- 主页 -->
+    <main id="screen-home" class="screen active">
+      <div class="home-hero">
+        <div class="hero-icon">🔬</div>
+        <p class="hero-text">拍照识别化验单指标<br>自动导出Excel表格</p>
+      </div>
+      <div class="home-actions">
+        <button id="btn-capture" class="btn-primary btn-lg">
+          📷 拍照识别
+        </button>
+        <button id="btn-gallery" class="btn-secondary btn-lg">
+          🖼️ 从相册选择
+        </button>
+      </div>
+      <div class="home-history">
+        <div class="section-header">
+          <h2>历史记录</h2>
+          <button id="btn-export-all" class="btn-text">导出全部Excel</button>
+        </div>
+        <div id="history-list" class="history-list">
+          <p class="empty-hint">暂无记录，拍摄第一张化验单开始使用</p>
+        </div>
+      </div>
+    </main>
+
+    <!-- 图像裁剪页 -->
+    <main id="screen-crop" class="screen">
+      <div class="crop-container">
+        <div class="crop-viewport" id="crop-viewport">
+          <canvas id="crop-canvas"></canvas>
+          <div class="crop-overlay"></div>
+        </div>
+        <p class="crop-hint">拖动四个角调整区域，框选化验单主体部分</p>
+      </div>
+      <div class="crop-actions">
+        <button id="btn-crop-cancel" class="btn-secondary">取消</button>
+        <button id="btn-crop-confirm" class="btn-primary">确认识别</button>
+      </div>
+    </main>
+
+    <!-- 处理中页 -->
+    <main id="screen-processing" class="screen">
+      <div class="processing-container">
+        <div class="processing-icon">⚙️</div>
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <p id="processing-status" class="processing-status">正在初始化OCR引擎...</p>
+        <p class="processing-hint">首次使用需下载中文语言包（约10MB），后续可离线使用</p>
+      </div>
+    </main>
+
+    <!-- 审核编辑页 -->
+    <main id="screen-review" class="screen">
+      <div class="review-patient">
+        <div class="patient-fields">
+          <input type="text" id="patient-name" placeholder="患者姓名">
+          <select id="patient-gender">
+            <option value="">性别</option>
+            <option value="男">男</option>
+            <option value="女">女</option>
+          </select>
+          <input type="number" id="patient-age" placeholder="年龄" min="0" max="150">
+          <input type="text" id="sample-id" placeholder="样本编号(可选)">
+        </div>
+        <div class="patient-fields">
+          <input type="text" id="test-category" placeholder="检验类别(如血常规)">
+          <input type="date" id="test-date">
+        </div>
+      </div>
+      <div id="review-photo-preview" class="review-photo-preview" style="display:none"></div>
+      <div class="review-toolbar">
+        <span class="result-count" id="result-count">0项指标</span>
+        <button id="btn-add-row" class="btn-text">+ 添加行</button>
+        <button id="btn-append-photo" class="btn-text">📷 追加拍照</button>
+        <button id="btn-re-ocr" class="btn-text">🔄 重新识别</button>
+      </div>
+      <div class="review-table-wrapper">
+        <table class="review-table" id="review-table">
+          <thead>
+            <tr>
+              <th>项目名称</th>
+              <th>结果</th>
+              <th>单位</th>
+              <th>参考范围</th>
+              <th>标记</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="review-tbody"></tbody>
+        </table>
+      </div>
+      <div class="review-actions">
+        <button id="btn-review-cancel" class="btn-secondary">放弃</button>
+        <button id="btn-review-save" class="btn-primary">保存记录</button>
+      </div>
+    </main>
+
+    <!-- 导出页 -->
+    <main id="screen-export" class="screen">
+      <div class="export-container">
+        <div class="export-icon">📊</div>
+        <h2>导出Excel</h2>
+        <div class="export-options">
+          <label class="export-option">
+            <input type="radio" name="export-mode" value="all" checked>
+            <span>导出全部历史记录</span>
+          </label>
+          <label class="export-option">
+            <input type="radio" name="export-mode" value="recent">
+            <span>仅导出最近一条记录</span>
+          </label>
+          <label class="export-option">
+            <input type="radio" name="export-mode" value="date">
+            <span>按日期范围导出</span>
+          </label>
+        </div>
+        <div class="date-range" id="date-range" style="display:none">
+          <input type="date" id="export-date-from">
+          <span>至</span>
+          <input type="date" id="export-date-to">
+        </div>
+        <div class="export-preview" id="export-preview">
+          <p>共 <strong id="export-count">0</strong> 条记录</p>
+        </div>
+        <div class="export-actions">
+          <button id="btn-export-cancel" class="btn-secondary">返回</button>
+          <button id="btn-export-do" class="btn-primary">下载Excel文件</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Toast提示 -->
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <!-- 第三方库 -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dexie@3/dist/dexie.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+  <!-- 应用脚本 -->
+  <script src="js/storage.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/preprocess.js"></script>
+  <script src="js/ocr.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/review.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
